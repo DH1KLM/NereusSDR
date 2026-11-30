@@ -32,6 +32,7 @@
 //                                    Anthropic Claude Code.
 
 #include "BandPlanManager.h"
+#include "Band.h"
 
 #include "core/AppSettings.h"
 
@@ -43,6 +44,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLoggingCategory>
+#include <QMap>
+#include <algorithm>
 
 // R-R3-10 / R-R3-21: the band plans are compiled into NereusCore from
 // resources/bandplans.qrc (CMakeLists.txt). Q_INIT_RESOURCE must sit
@@ -109,6 +112,30 @@ void BandPlanManager::setActivePlan(const QString& name)
         if (p.name == name) {
             m_activeName = name;
             m_segments   = p.segments;
+            // Regional envelopes as in AetherSDR 089d9306e, using the
+            // NereusSDR band identities and the selected plan's limits.
+            QMap<Band, BandEnvelope> envelopes;
+            QVector<BandEnvelope> otherAllocations;
+            for (const BandSegment& segment : m_segments) {
+                const double low = segment.lowMhz * 1.0e6;
+                const double high = segment.highMhz * 1.0e6;
+                const Band band = bandFromFrequency((low + high) / 2.0);
+                if (band > Band::Band6m && band != Band::Band2m) {
+                    // The plan also lists allocations that have no Band ID,
+                    // such as the two separate long-wave bands in ARRL.
+                    otherAllocations.append({low, high});
+                    continue;
+                }
+                auto it = envelopes.find(band);
+                if (it == envelopes.end()) {
+                    envelopes.insert(band, {low, high});
+                } else {
+                    it->lowHz = std::min(it->lowHz, low);
+                    it->highHz = std::max(it->highHz, high);
+                }
+            }
+            m_bandEnvelopes = envelopes.values();
+            m_bandEnvelopes.append(otherAllocations);
             m_spots      = p.spots;
             // R-R3-17 / R-R3-21 (R3 Setup fix wave): persist only a real
             // change. loadPlans() re-activates the plan it just read, and

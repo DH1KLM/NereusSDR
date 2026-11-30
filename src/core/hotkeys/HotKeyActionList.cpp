@@ -76,6 +76,7 @@ QList<HotKeyAction> buildActions()
 
     add(QStringLiteral("zoom.in"), QStringLiteral("Zoom in"), display, G::Press, false, S::Pan, {QStringLiteral("=")});
     add(QStringLiteral("zoom.out"), QStringLiteral("Zoom out"), display, G::Press, false, S::Pan, {QStringLiteral("-")});
+    add(QStringLiteral("zoom.ananBand"), QStringLiteral("ANAN band view"), display, G::Press, false, S::Pan, {});
 
     add(QStringLiteral("nr.toggle"), QStringLiteral("Noise reduction"), dsp, G::Press, false, S::Slice, {QStringLiteral("R")});
     add(QStringLiteral("nb.toggle"), QStringLiteral("Noise blanker"), dsp, G::Press, false, S::Slice, {QStringLiteral("E")});

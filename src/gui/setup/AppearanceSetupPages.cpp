@@ -269,6 +269,14 @@ void ColorsThemePage::buildUI()
     m_bandEdgeColorBtn->setToolTip(QStringLiteral("Color of the band edge markers drawn at the amateur band boundaries on the panadapter."));
     specForm->addRow(QStringLiteral("Band Edge Color:"), m_bandEdgeColorBtn);
 
+    auto* regionalBandView = new QCheckBox(tr("Regional band edges and band view"), specGroup);
+    regionalBandView->setChecked(true);
+    regionalBandView->setProperty("nereusSetupId", "appearance.colorsTheme.regionalBandView");
+    regionalBandView->setToolTip(tr("Draw the selected band plan's outer edges and enable Zoom to Band and the ANAN B shortcut."));
+    bindDefaultToggle(regionalBandView, QStringLiteral("DisplayRegionalBandView"),
+                      &SpectrumWidget::setRegionalBandViewEnabled);
+    specForm->addRow(regionalBandView);
+
     // RX Zero Line Color — moved from Display → Grid & Scales "Colors" group (G13).
     m_rxZeroLineColorBtn = makeBtn(specGroup,
         QColor(255, 0, 0),

@@ -238,6 +238,7 @@ bool isSharedDisplaySetting(const QString& key)
 {
     static const QSet<QString> keys{QStringLiteral("DisplayGridColor"), QStringLiteral("DisplayGridFineColor"),
         QStringLiteral("DisplayHGridColor"), QStringLiteral("DisplayGridTextColor"), QStringLiteral("DisplayBandEdgeColor"),
+        QStringLiteral("DisplayRegionalBandView"),
         QStringLiteral("DisplayRxZeroLineColor"), QStringLiteral("DisplayTxZeroLineColor"),
         QStringLiteral("DisplayRxFilterColor"), QStringLiteral("DisplayTxFilterColor"),
         QStringLiteral("DisplayTxRef"), QStringLiteral("DisplayTxRange"),

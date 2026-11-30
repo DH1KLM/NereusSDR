@@ -71,6 +71,10 @@ public:
     const QVector<BandSegment>& segments() const { return m_segments; }
     const QVector<BandSpot>&    spots()    const { return m_spots; }
 
+    // Outer limits of each amateur band in the selected display plan.
+    struct BandEnvelope { double lowHz; double highHz; };
+    const QVector<BandEnvelope>& bandEnvelopes() const { return m_bandEnvelopes; }
+
     // All loaded plan display names (for Setup → Display dropdown).
     QStringList availablePlans() const;
 
@@ -87,6 +91,7 @@ private:
     QString              m_activeName;
     QVector<BandSegment> m_segments;  // active plan's segments
     QVector<BandSpot>    m_spots;     // active plan's spots
+    QVector<BandEnvelope> m_bandEnvelopes;
 };
 
 }  // namespace NereusSDR

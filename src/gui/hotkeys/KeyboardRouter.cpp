@@ -249,7 +249,13 @@ bool KeyboardRouter::handlePress(QWidget* receiver, QKeyEvent* event)
     if (chord.isEmpty()) {
         return false;
     }
-    const QString id = m_bindings->actionForChord(chord);
+    QString id = m_bindings->actionForChord(chord);
+    // On a local ANAN the default B chord also has a band-view role.
+    // Preserve explicit assignments of B to other actions.
+    if (chord == QLatin1String("B") && id == QLatin1String("filter.next")
+        && m_window->ananBandViewAvailable(m_window->activeSpectrumWidget())) {
+        id = QStringLiteral("zoom.ananBand");
+    }
     const HotKeyAction* const action = HotKeyActionList::find(id);
     if (action == nullptr || !windowTakesKeys(receiver) || focusKeeps(event->key())
         || widgetClaims(receiver, event)) {

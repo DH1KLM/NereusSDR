@@ -9650,6 +9650,7 @@ void MainWindow::wireSpectrumSliceControls(SpectrumWidget* sw,
     // SetRXAShiftFreq receives +(freq - center)).
     connect(sw, &SpectrumWidget::centerChanged, this,
             [this, panId, sw](double centerHz) {
+        ++m_bandViewRequest;
         if (m_handlingBandJump) { return; }
         SliceModel* s = sliceForPan(panId);
         if (!s) { return; }
@@ -9691,6 +9692,9 @@ void MainWindow::wireSpectrumSliceControls(SpectrumWidget* sw,
         m_radioModel->reshiftSlicesOnStream(stream, centerHz);
     });
 
+    connect(sw, &SpectrumWidget::bandwidthChangeRequested, this,
+            [this] { ++m_bandViewRequest; });
+
     // CTUN toggle restores this pan's whole stream rather than channel 0.
     //
     // Unpinning does not retune the DDC, so the members are still offset from
@@ -9723,6 +9727,109 @@ void MainWindow::wireSpectrumSliceControls(SpectrumWidget* sw,
                                                 sw->ddcCenterFrequency());
         }
     });
+}
+
+bool MainWindow::ananBandViewAvailable(const SpectrumWidget* pan) const
+{
+    if (!pan || !pan->regionalBandViewEnabled() || !m_radioModel->ownsLocalDsp()
+        || !m_radioModel->isConnected()) { return false; }
+    const auto model = m_radioModel->hardwareProfile().model;
+    return (model >= HPSDRModel::ANAN10 && model <= HPSDRModel::ANAN_G2_1K)
+        || model == HPSDRModel::ANAN_G2E;
+}
+
+static void showBandViewRate(QStatusBar* bar, const QString& message)
+{
+    auto* label = bar->findChild<QLabel*>(QStringLiteral("bandViewRateNotice"), Qt::FindDirectChildrenOnly);
+    if (!label) {
+        label = new QLabel(bar);
+        label->setObjectName(QStringLiteral("bandViewRateNotice"));
+        label->setContentsMargins(6, 0, 6, 0);
+        auto* timer = new QTimer(label);
+        timer->setSingleShot(true);
+        QObject::connect(timer, &QTimer::timeout, label, &QLabel::hide);
+        bar->addPermanentWidget(label);
+    }
+    label->setText(message);
+    label->show();
+    label->findChild<QTimer*>(QString(), Qt::FindDirectChildrenOnly)->start(4000);
+}
+
+void MainWindow::showAnanBandView(SpectrumWidget* pan)
+{
+    // Based on the operator behavior in AetherSDR 089d9306e and 1a132b31a.
+    // Keep NereusSDR's stream allocator and its existing FFT view geometry.
+    if (!ananBandViewAvailable(pan) || m_radioModel->isTransmitting()
+        || !pan->ctunAvailable() || !pan->ctunHeldReason().isEmpty()) { return; }
+    const QString panId = panIdOfSpectrum(pan);
+    SliceModel* slice = sliceForPan(panId);
+    if (!slice || slice->locked() || slice->streamIndex() < 0
+        || !panShowsStream(panId, slice->streamIndex())) { return; }
+    const double frequency = slice->frequency();
+    const auto& plan = m_radioModel->bandPlanManagerMutable();
+    const auto& bands = plan.bandEnvelopes();
+    auto band = std::find_if(bands.cbegin(), bands.cend(), [frequency](const auto& entry) {
+        return frequency >= entry.lowHz && frequency <= entry.highHz;
+    });
+    if (band == bands.cend()) {
+        showToast(tr("No band at this frequency in the selected band plan."), ToastSeverity::Info, 4000);
+        return;
+    }
+    const auto rates = m_radioModel->allowedStreamSampleRates();
+    if (rates.isEmpty()) { return; }
+    const double width = band->highHz - band->lowHz;
+    const auto covering = std::lower_bound(rates.cbegin(), rates.cend(), qRound64(width));
+    const int rate = covering == rates.cend() ? rates.back() : *covering;
+    const double span = std::min(width, double(rate));
+    const double half = span / 2.0;
+    const double center = width <= rate ? (band->lowHz + band->highHz) / 2.0
+        : std::clamp(frequency, band->lowHz + half, band->highHz - half);
+    const int stream = slice->streamIndex();
+    const auto passbandsFit = [this, stream, center, rate] {
+        for (const int id : m_radioModel->slicesOnStream(stream)) {
+            const auto* member = m_radioModel->sliceById(id);
+            if (member && (member->frequency() + member->filterLow() < center - rate / 2.0
+                        || member->frequency() + member->filterHigh() > center + rate / 2.0)) {
+                return false;
+            }
+        }
+        return true;
+    };
+    if (!passbandsFit()) {
+        showToast(tr("Band view would move a slice passband outside the receiver."), ToastSeverity::Info, 4000);
+        return;
+    }
+
+    const quint64 request = ++m_bandViewRequest;
+    const auto apply = [window = QPointer<MainWindow>(this), target = QPointer<SpectrumWidget>(pan),
+                        rx = QPointer<SliceModel>(slice), panId, stream, frequency,
+                        planName = plan.activePlanName(), request, center, half, rate, passbandsFit] {
+        if (!window || !target || !rx || window->m_bandViewRequest != request
+            || !target->regionalBandViewEnabled() || !window->m_radioModel->isConnected()
+            || window->m_radioModel->isTransmitting() || rx->locked() || rx->frequency() != frequency
+            || rx->streamIndex() != stream || !window->panShowsStream(panId, stream)
+            || window->m_radioModel->bandPlanManagerMutable().activePlanName() != planName
+            || !passbandsFit()) { return; }
+        const int appliedRate = window->m_radioModel->streamSampleRateHz(stream);
+        if (appliedRate != rate) {
+            showBandViewRate(window->statusBar(),
+                             tr("Band view unavailable · RX %1 kS/s").arg(appliedRate / 1000));
+            return;
+        }
+        target->setCtunEnabled(true);
+        if (target->ctunEnabled()) {
+            target->showBandView(center - half, center + half);
+            qInfo() << "ANAN band view: RX" << appliedRate << "Hz, visible span"
+                    << target->bandwidth() << "Hz";
+            showBandViewRate(window->statusBar(), tr("Band view · RX %1 kS/s").arg(appliedRate / 1000));
+        }
+    };
+    const int currentRate = m_radioModel->streamSampleRateHz(stream);
+    if (currentRate == rate) {
+        apply();
+    } else if (!m_radioModel->setStreamSampleRate(stream, rate, apply)) {
+        showBandViewRate(statusBar(), tr("Band view rate refused · RX %1 kS/s").arg(currentRate / 1000));
+    }
 }
 
 void MainWindow::ensureOverlayPanels()

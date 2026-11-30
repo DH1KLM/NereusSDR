@@ -774,6 +774,9 @@ public:
     void zoomBy(double factor);
     void zoomToSegment();
     void zoomToBand();
+    void showBandView(double lowHz, double highHz);
+    bool regionalBandViewEnabled() const { return m_regionalBandViewEnabled; }
+    void setRegionalBandViewEnabled(bool enabled);
 
     /// Re-aim the display window WITHOUT touching waterfall history.
     ///
@@ -4939,6 +4942,7 @@ private:
     QColor m_rxZeroLineColor{255, 0, 0};         // red default (Thetis convention)
     QColor m_txZeroLineColor{255, 184, 0};       // amber default (NereusSDR-original)
     QColor m_bandEdgeColor{255, 0, 0};           // red default (Thetis)
+    bool m_regionalBandViewEnabled{true};
 
     // Plan 4 D9c-4: TNF + SubRX forward-compat scaffolding.  No paint yet.
     QColor m_tnfFilterColor  {255,  80,  80,  80};   // red translucent placeholder

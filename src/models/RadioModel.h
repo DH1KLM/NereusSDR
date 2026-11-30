@@ -2853,7 +2853,8 @@ public:
     /// every active stream. Protocol 2 carries a per-DDC rate in
     /// DdcAssignment::rate[], which the codecs populate per stream, so there
     /// it applies only to the stream named.
-    bool setStreamSampleRate(int streamIndex, int rateHz);
+    bool setStreamSampleRate(int streamIndex, int rateHz,
+                             std::function<void()> onApplied = {});
     /// Fix wave after the several-devices group review (a rate proceed
     /// closes only after the change succeeds): the same change with the
     /// slices in `closing` set aside in the plan. `close` runs for each of
@@ -2861,7 +2862,8 @@ public:
     /// Protocol 1, the radio took the new rate), before the plan commits.
     /// Refused, it closes nothing. Local only.
     bool setStreamSampleRateClosing(int streamIndex, int rateHz, const QSet<int>& closing,
-                                    const std::function<void(int)>& close);
+                                    const std::function<void(int)>& close,
+                                    std::function<void()> onApplied = {});
 
     /// Phase 3F Sub-Epic I closeout, defect G2: the operator picked a sample
     /// rate on one slice's VFO flag.

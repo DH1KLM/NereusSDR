@@ -130,6 +130,13 @@ through Huge. Check the highlighted segment and frequency scale. A band-plan
 label is operating context; it does not choose your receive mode or grant TX
 permission. Keep it legible without obscuring the passband.
 
+In **Setup > Appearance > Colors & Theme > Spectrum**, turn **Regional band
+edges and band view** on or off. When enabled, the vertical markers show
+the outer limits of the selected plan. On a directly connected ANAN, **B**
+fits the active pan to that band, selects a supported receiver sample rate
+and enables CTUN to keep the tuned frequency. If the radio cannot capture
+the whole band, the pan shows the portion its widest rate can cover.
+
 ## Select the mode before the filter
 
 Choose the mode in the RX applet, open the flag's mode tab and select it

@@ -2183,6 +2183,8 @@ void SpectrumWidget::visitSharedAppearanceSettings(const SharedAppearanceVisitor
 void SpectrumWidget::loadSharedAppearanceSettings(bool retirePanKeys)
 {
     auto& settings = AppSettings::instance();
+    m_regionalBandViewEnabled = settings.value(QStringLiteral("DisplayRegionalBandView"),
+                                                QStringLiteral("True")).toString() == QStringLiteral("True");
     visitSharedAppearanceSettings([&](const QString& base, QColor SpectrumWidget::*member,
                                       const QColor& fallback) {
         const QColor stored = QColor::fromString(settings.value(base).toString());
@@ -7154,6 +7156,14 @@ void SpectrumWidget::setBandEdgeColor(const QColor& c)
     setSharedAppearanceColor(QStringLiteral("DisplayBandEdgeColor"), c, &SpectrumWidget::m_bandEdgeColor);
 }
 
+void SpectrumWidget::setRegionalBandViewEnabled(bool enabled)
+{
+    if (m_regionalBandViewEnabled == enabled) { return; }
+    m_regionalBandViewEnabled = enabled;
+    markOverlayDirty();
+    update();
+}
+
 // Shared overlay consumers of the final local or remote reduced trace.
 void SpectrumWidget::updateReducedSpectrumOverlays()
 {
@@ -8310,19 +8320,21 @@ void SpectrumWidget::drawGrid(QPainter& p, const QRect& specRect)
         p.drawLine(x, specRect.top(), x, specRect.bottom());
     }
 
-    // Source boundaries are the existing models/Band.cpp union identity
-    // table. Reuse the normal one-pixel frequency-grid painter in CPU/GPU
-    // cached chrome; the selected shared Appearance color now has a consumer.
-    p.save();
-    p.setClipRect(specRect, Qt::IntersectClip);
-    p.setPen(QPen(m_bandEdgeColor, 1));
-    const QVector<double> edges = hamBandEdgesHz(m_centerHz - m_bandwidthHz / 2.0,
-                                               m_centerHz + m_bandwidthHz / 2.0);
-    for (const double edge : edges) {
-        const int x = qBound(specRect.left(), hzToX(edge, specRect), specRect.right());
-        p.drawLine(x, specRect.top(), x, specRect.bottom());
+    if (m_regionalBandViewEnabled && m_bandPlanMgr) {
+        p.save();
+        p.setClipRect(specRect, Qt::IntersectClip);
+        p.setPen(QPen(m_bandEdgeColor, 1));
+        const double low = m_centerHz - m_bandwidthHz / 2.0;
+        const double high = m_centerHz + m_bandwidthHz / 2.0;
+        for (const auto& band : m_bandPlanMgr->bandEnvelopes()) {
+            for (const double edge : {band.lowHz, band.highHz}) {
+                if (edge < low || edge > high) { continue; }
+                const int x = qBound(specRect.left(), hzToX(edge, specRect), specRect.right());
+                p.drawLine(x, specRect.top(), x, specRect.bottom());
+            }
+        }
+        p.restore();
     }
-    p.restore();
 
     drawExtendedIslandBounds(p, specRect);
 }
@@ -11255,24 +11267,23 @@ void SpectrumWidget::zoomToSegment()
 
 void SpectrumWidget::zoomToBand()
 {
-    if (!m_bandPlanMgr) { return; }
-    const Band band = bandFromFrequency(m_vfoHz);
-    double lowMhz = 0.0;
-    double highMhz = 0.0;
-    for (const BandSegment& seg : m_bandPlanMgr->segments()) {
-        const double mid = (seg.lowMhz + seg.highMhz) * 0.5e6;
-        if (bandFromFrequency(mid) != band) { continue; }
-        if (highMhz <= lowMhz) {
-            lowMhz = seg.lowMhz;
-            highMhz = seg.highMhz;
-        } else {
-            lowMhz = std::min(lowMhz, seg.lowMhz);
-            highMhz = std::max(highMhz, seg.highMhz);
+    if (!m_regionalBandViewEnabled || !m_bandPlanMgr) { return; }
+    for (const auto& band : m_bandPlanMgr->bandEnvelopes()) {
+        if (m_vfoHz >= band.lowHz && m_vfoHz <= band.highHz) {
+            applyOperatorZoom((band.lowHz + band.highHz) / 2.0, band.highHz - band.lowHz);
+            return;
         }
     }
-    const double vfoMhz = m_vfoHz / 1.0e6;
-    if (highMhz <= lowMhz || vfoMhz < lowMhz || vfoMhz > highMhz) { return; }
-    applyOperatorZoom((lowMhz + highMhz) * 0.5e6, (highMhz - lowMhz) * 1.0e6);
+}
+
+void SpectrumWidget::showBandView(double lowHz, double highHz)
+{
+    if (!m_regionalBandViewEnabled || highHz <= lowHz) { return; }
+    // AetherSDR 1a132b31a separates the display span from the capture rate.
+    // NereusSDR already crops its FFT and waterfall to the pan's view window.
+    setFrequencyRange((lowHz + highHz) / 2.0, highHz - lowHz);
+    emit centerChanged(m_centerHz);
+    emit bandwidthChangeRequested(highHz - lowHz);
 }
 
 void SpectrumWidget::recomputeExtendedMode()

@@ -4,10 +4,13 @@
 #include <QtTest>
 #include <QImage>
 #include <QPainter>
+#include <algorithm>
 #include <limits>
 #include "core/AppSettings.h"
+#include "core/SampleRateCatalog.h"
 #include "gui/SpectrumWidget.h"
 #include "models/Band.h"
+#include "models/BandPlanManager.h"
 using namespace NereusSDR;
 
 class TestDisplayBandEdges : public QObject {
@@ -30,7 +33,11 @@ private slots:
     }
 
     void actualFrequencyGridDrawsBandEdgeWithItsSelectedColor() {
+        BandPlanManager manager;
+        manager.loadPlans();
+        manager.setActivePlan(QStringLiteral("IARU Region 1"));
         SpectrumWidget pan;
+        pan.setBandPlanManager(&manager);
         pan.setFrequencyRange(14'175'000, 500'000);
         pan.setGridColor(Qt::transparent);
         pan.setGridFineColor(Qt::transparent);
@@ -58,7 +65,11 @@ private slots:
     }
 
     void boundariesAtBothViewportEndsRemainVisible() {
+        BandPlanManager manager;
+        manager.loadPlans();
+        manager.setActivePlan(QStringLiteral("IARU Region 1"));
         SpectrumWidget pan;
+        pan.setBandPlanManager(&manager);
         pan.setFrequencyRange(14'175'000, 350'000);
         pan.setGridColor(Qt::transparent);
         pan.setGridFineColor(Qt::transparent);
@@ -75,7 +86,11 @@ private slots:
     }
 
     void noBoundaryIsInventedOutsideHamCoverage() {
+        BandPlanManager manager;
+        manager.loadPlans();
+        manager.setActivePlan(QStringLiteral("IARU Region 1"));
         SpectrumWidget pan;
+        pan.setBandPlanManager(&manager);
         pan.setFrequencyRange(5'000'000, 10'000);
         pan.setGridColor(Qt::transparent);
         pan.setGridFineColor(Qt::transparent);
@@ -89,6 +104,81 @@ private slots:
         for (int x = 0; x < image.width(); ++x) {
             QCOMPARE(image.pixelColor(x, 50), QColor(Qt::black));
         }
+    }
+
+    void regionalPlanAndToggleControlThe80mEdge() {
+        BandPlanManager manager;
+        manager.loadPlans();
+        manager.setActivePlan(QStringLiteral("IARU Region 1"));
+        SpectrumWidget pan;
+        pan.setBandPlanManager(&manager);
+        pan.setFrequencyRange(3'750'000, 600'000);
+        pan.setGridColor(Qt::transparent);
+        pan.setGridFineColor(Qt::transparent);
+        pan.setHGridColor(Qt::transparent);
+        pan.setBandEdgeColor(Qt::red);
+        QImage image(600, 100, QImage::Format_ARGB32_Premultiplied);
+        const auto paint = [&] {
+            image.fill(Qt::black);
+            QPainter painter(&image);
+            pan.drawFrequencyGridForTest(painter, image.rect());
+        };
+        paint();
+        QCOMPARE(image.pixelColor(350, 50), QColor(Qt::red));
+        QCOMPARE(image.pixelColor(550, 50), QColor(Qt::black));
+        manager.setActivePlan(QStringLiteral("IARU Region 2"));
+        paint();
+        QCOMPARE(image.pixelColor(350, 50), QColor(Qt::black));
+        QCOMPARE(image.pixelColor(550, 50), QColor(Qt::red));
+        pan.setRegionalBandViewEnabled(false);
+        paint();
+        QCOMPARE(image.pixelColor(550, 50), QColor(Qt::black));
+    }
+
+    void bandViewKeepsTheCaptureRateAndVfo() {
+        SpectrumWidget pan;
+        pan.setSampleRate(384'000);
+        pan.setFrequencyRange(3'670'800, 384'000);
+        pan.setVfoFrequency(3'670'800);
+        pan.showBandView(3'500'000, 3'800'000);
+        QCOMPARE(pan.centerFrequency(), 3'650'000.0);
+        QCOMPARE(pan.bandwidth(), 300'000.0);
+        QCOMPARE(pan.sampleRate(), 384'000.0);
+        QCOMPARE(pan.vfoFrequency(), 3'670'800.0);
+        pan.setRegionalBandViewEnabled(false);
+        pan.showBandView(3'600'000, 3'700'000);
+        QCOMPARE(pan.bandwidth(), 300'000.0);
+    }
+
+    void bandViewGeometryAcrossBundledPlans() {
+        BandPlanManager manager;
+        manager.loadPlans();
+        SpectrumWidget pan;
+        int checked = 0;
+        for (const auto& plan : manager.plans()) {
+            manager.setActivePlan(plan.name);
+            for (const auto& band : manager.bandEnvelopes()) {
+                const auto width = qRound64(band.highHz - band.lowHz);
+                QVERIFY(width > 0);
+                const double center = (band.lowHz + band.highHz) / 2.0;
+                pan.setVfoFrequency(center);
+                for (const auto rates : {std::span<const int>(kP1RatesBase),
+                                         std::span<const int>(kP2Rates)}) {
+                    const auto covering = std::lower_bound(rates.begin(), rates.end(), width);
+                    const int rate = covering == rates.end() ? rates.back() : *covering;
+                    const double span = std::min<double>(width, rate);
+                    pan.setSampleRate(rate);
+                    pan.showBandView(center - span / 2.0, center + span / 2.0);
+                    QCOMPARE(pan.bandwidth(), span);
+                    QCOMPARE(pan.centerFrequency(), center);
+                    QCOMPARE(pan.vfoFrequency(), center);
+                    QCOMPARE(pan.sampleRate(), double(rate));
+                    ++checked;
+                }
+            }
+        }
+        QVERIFY(checked > 100);
+        qInfo() << checked << "band envelopes checked with the P1 and P2 rate ladders";
     }
 };
 QTEST_MAIN(TestDisplayBandEdges)

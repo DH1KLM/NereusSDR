@@ -321,6 +321,8 @@ void MainWindowHotKeyTargets::runWindowAction(const QString& id)
     }
     if (id == QLatin1String("slice.next")) {
         selectNextSlice();
+    } else if (id == QLatin1String("zoom.ananBand")) {
+        m_window->showAnanBandView(zoomTarget(QApplication::activeWindow()));
     } else if (id == QLatin1String("zoom.in") || id == QLatin1String("zoom.out")) {
         if (SpectrumWidget* const spectrum = zoomTarget(QApplication::activeWindow())) {
             spectrum->zoomBy(id == QLatin1String("zoom.in") ? kZoomInFactor : kZoomOutFactor);

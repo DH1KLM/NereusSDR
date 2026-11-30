@@ -1419,6 +1419,7 @@ private slots:
 private:
     friend class ImdPanelTestAccess;
     friend class MainWindowHotKeyTargets;
+    friend class KeyboardRouter;
 #ifdef NEREUS_BUILD_TESTS
     friend class TxLetterTakeWindowAccess;
     friend class DisplaySettingsCorrectnessAccess;
@@ -1986,6 +1987,9 @@ private:
     // The accessor returns nullptr during early init before m_panStack
     // is constructed, so callers must null-guard.
     PanadapterStack*    m_panStack{nullptr};
+    bool ananBandViewAvailable(const SpectrumWidget* pan) const;
+    void showAnanBandView(SpectrumWidget* pan);
+    quint64 m_bandViewRequest{};
 
     // Task B4: +PAN status-bar icon (AetherSDR MainWindow.cpp:4368-4396
     // [@c6481cb]). Dimmed + retooltipped by updateAddPanButtonState(),

@@ -15845,14 +15845,16 @@ void RadioModel::commitStreamSampleRateChange(
     requestDdcAssignment();
 }
 
-bool RadioModel::setStreamSampleRate(int streamIndex, int rateHz)
+bool RadioModel::setStreamSampleRate(int streamIndex, int rateHz,
+                                    std::function<void()> onApplied)
 {
-    return setStreamSampleRateClosing(streamIndex, rateHz, {}, {});
+    return setStreamSampleRateClosing(streamIndex, rateHz, {}, {}, std::move(onApplied));
 }
 
 bool RadioModel::setStreamSampleRateClosing(int streamIndex, int rateHz,
                                             const QSet<int>& closing,
-                                            const std::function<void(int)>& close)
+                                            const std::function<void(int)>& close,
+                                            std::function<void()> onApplied)
 {
     const std::optional<StreamRateChangePlan> plan =
         planStreamSampleRateChange(streamIndex, rateHz, closing);
@@ -15878,7 +15880,8 @@ bool RadioModel::setStreamSampleRateClosing(int streamIndex, int rateHz,
         // aside close once the change is certain (it finished), and only
         // then, before the plan commits, as the synchronous path below does.
         const std::function<void(int)> closeSlice = close;
-        requestSampleRateChange({rateHz, false, [this, committed, closing, closeSlice](bool ok) {
+        requestSampleRateChange({rateHz, false, [this, committed, closing, closeSlice,
+                                                onApplied = std::move(onApplied)](bool ok) {
             if (!ok) {
                 return;
             }
@@ -15891,6 +15894,7 @@ bool RadioModel::setStreamSampleRateClosing(int streamIndex, int rateHz,
                 }
             }
             commitStreamSampleRateChange(committed);
+            if (onApplied) { onApplied(); }
         }});
         return true;
     }
@@ -15921,6 +15925,7 @@ bool RadioModel::setStreamSampleRateClosing(int streamIndex, int rateHz,
     }
 
     commitStreamSampleRateChange(*plan);
+    if (onApplied) { onApplied(); }
     return true;
 }
 
