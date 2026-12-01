@@ -1527,7 +1527,7 @@ bool RxChannel::setNnrTuning(const NnrSettings& settings, QString* reason)
         return false;
     }
     if (const auto known = knownNnrDiagnostics();
-        known && (!known->available || settings.modelSlot < 0 || settings.modelSlot > 1
+        known && (!known->available
                   || !known->modelAvailable[static_cast<std::size_t>(settings.modelSlot)])) {
         if (reason) {
             *reason = QStringLiteral("The requested NNR model is not ready; no tuning was changed.");
@@ -1865,7 +1865,7 @@ bool RxChannel::selectNr(NrSlot slot, const NnrSettings* tuningFirst, NrSlot pre
             }
             return false;
         }
-        if (known && (!known->available || tuningFirst->modelSlot < 0 || tuningFirst->modelSlot > 1
+        if (known && (!known->available
                       || !known->modelAvailable[static_cast<std::size_t>(tuningFirst->modelSlot)])) {
             if (reason) {
                 *reason = QStringLiteral("The requested NNR model is not ready; no tuning was changed.");

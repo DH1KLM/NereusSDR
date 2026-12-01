@@ -585,6 +585,20 @@ nereus_add_test(tst_dsp_asset_store EXTRA_LABELS core)
 nereus_add_test(tst_ps3_correction_files EXTRA_LABELS core)
 if(TARGET wdsp_static)
     nereus_add_test(tst_wdsp_nnr EXTRA_LABELS core)
+    if(MSVC)
+        # This test mixes WdspEngine channels with raw WDSP calls. Resolve
+        # those calls in the Core DLL so they operate on the same channels.
+        # Aliases keep other raw-WDSP tests on their own static instance.
+        foreach(symbol IN ITEMS
+                OpenChannel CloseChannel fexchange2
+                SetDSPBuffsize SetDSPSamplerate
+                ConfigureRXANNR GetRXANNRStatus RequestRXANNRLimit
+                GetChannelDspLoad TakeChannelSlowNrCalls
+                WDSPSetTestBlockDelayUs WDSPSetTestNrCallDelayUs)
+            target_link_options(NereusCore PRIVATE "/EXPORT:NereusTest${symbol}=${symbol}")
+            target_compile_definitions(tst_wdsp_nnr PRIVATE "${symbol}=NereusTest${symbol}")
+        endforeach()
+    endif()
     # One profile's close never deletes the impulse cache another profile
     # saved in the shared DSP folder.
     nereus_add_test(tst_wdsp_impulse_cache_profiles EXTRA_LABELS core)
@@ -612,6 +626,11 @@ if(TARGET wdsp_static)
     # leave its loop before freeing its memory (dsplock.c). REALTIME: it
     # holds an idle teardown's wait to the worker's measured wake-up time.
     nereus_add_test(tst_wdsp_channel_shutdown EXTRA_LABELS core REALTIME)
+    if(MSVC)
+        # Keep the raw channel calls and the internal test hooks in the
+        # same WDSP instance, ahead of the transitive Core import library.
+        target_link_libraries(tst_wdsp_channel_shutdown PRIVATE wdsp_static)
+    endif()
     # 2026-10-01: iobuffs.c's dexchange copies the worker's input chunk
     # before it releases Sem_OutReady, so a worker held right after the
     # release (dsplock.c's test-only exchange hook) while fexchange0's caller

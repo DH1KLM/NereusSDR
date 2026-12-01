@@ -8853,6 +8853,18 @@
                     "kind": "utf8",
                     "name": "nnrLoadWarning",
                     "ordinal": 155
+                },
+                {
+                    "direction": "outbound",
+                    "kind": "bool",
+                    "name": "nnrCwStandardAvailable",
+                    "ordinal": 156
+                },
+                {
+                    "direction": "outbound",
+                    "kind": "bool",
+                    "name": "nnrCwPremiumAvailable",
+                    "ordinal": 157
                 }
             ]
         },

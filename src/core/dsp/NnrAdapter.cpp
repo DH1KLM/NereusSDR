@@ -58,7 +58,7 @@ NnrDiagnostics NnrAdapter::diagnostics(int channelId)
     result.actualModelSlot = status.active_model_slot;
     result.appliedLimit = status.limit;
     result.requestedRun = status.requested_run != 0;
-    for (int i = 0; i < 2; ++i) {
+    for (std::size_t i = 0; i < result.modelAvailable.size(); ++i) {
         result.modelAvailable[i] = status.model_available[i] != 0;
         result.modelSources[i] = static_cast<NnrModelSource>(status.model_source[i]);
     }

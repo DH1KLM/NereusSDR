@@ -367,7 +367,7 @@ void AboutDialog::buildUI()
     static constexpr std::array kLibraries = {
         Library{"Qt 6",       "GUI, Networking & Audio"},
         Library{"FFTW3",      "Spectrum & Waterfall FFT"},
-        Library{"WDSP v1.29", "DSP Engine"},
+        Library{"WDSP v2.11", "DSP Engine"},
     };
 
     auto* cardRow = new QHBoxLayout();

@@ -5,7 +5,6 @@
 
 #include "core/dsp/NnrSettings.h"
 #include "core/AppSettings.h"
-#include "gui/widgets/DspParamPopup.h"
 #include "gui/widgets/NnrControls.h"
 #include "gui/widgets/RxDashboard.h"
 #include "gui/widgets/StatusBadge.h"
@@ -446,7 +445,7 @@ void TestNnrControls::contextOpeningDoesNotEnableNnr()
 
     QCOMPARE(slice.activeNr(), NrSlot::Off);
     QCOMPARE(selectionSpy.count(), 0);
-    QVERIFY(vfo.findChild<DspParamPopup*>());
+    QVERIFY(vfo.findChild<QComboBox*>(QStringLiteral("nnrModelCombo")));
 }
 
 // Fix wave I3: a noise reducer the receiver refuses (NR3 on a Core with no

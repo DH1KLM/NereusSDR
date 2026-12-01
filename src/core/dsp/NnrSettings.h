@@ -43,7 +43,7 @@ struct NnrSettings {
         const auto within = [](double value, const ControlRanges::NrControl& control) {
             return std::isfinite(value) && value >= control.min && value <= control.max;
         };
-        return (modelSlot == 0 || modelSlot == 1)
+        return (modelSlot >= 0 && modelSlot < static_cast<int>(ControlRanges::kNnrModels.size()))
             && (position == NrPosition::PreAgc || position == NrPosition::PostAgc)
             && within(maskFloorDb, ControlRanges::kNnrMaskFloor)
             && within(alpha, ControlRanges::kNnrAlpha)
@@ -100,8 +100,8 @@ struct NnrDiagnostics {
     bool running{false};
     bool rateSupported{false};
     int actualModelSlot{-1};
-    std::array<bool, 2> modelAvailable{};
-    std::array<NnrModelSource, 2> modelSources{};
+    std::array<bool, ControlRanges::kNnrModels.size()> modelAvailable{};
+    std::array<NnrModelSource, ControlRanges::kNnrModels.size()> modelSources{};
     int dspRateHz{0};
     int networkRateHz{0};
     int delaySamples{0};

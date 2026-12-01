@@ -28,6 +28,7 @@ warren@pratt.one
 // pinned TAPR WDSP 2.10 tree at b02d5bac): includes limits.h and ends with a newline.
 
 #define _CRT_SECURE_NO_WARNINGS
+#include <limits.h>
 #include "comm.h"
 #include <limits.h>
 

@@ -43,8 +43,8 @@ typedef struct NNRRuntimeStatus {
     int ready;
     int running;
     int rate_supported;
-    int model_available[2];
-    int model_source[2]; /* 0 unavailable, 1 bundled, 2 file */
+    int model_available[4];
+    int model_source[4]; /* 0 unavailable, 1 bundled, 2 file */
     int dsp_rate_hz;
     int network_rate_hz;
     int delay_samples;

@@ -373,9 +373,10 @@ void NnrControls::buildUi(Presentation presentation)
     });
     connect(m_useStandard, &QPushButton::clicked, this, [this] {
         if (m_slice && !m_slice->isReadOnlyListener() && !m_slice->nnrLoadWarning().isEmpty()
-            && m_slice->activeNr() == NrSlot::NNR && m_slice->nnrModelSlot() == 1
-            && m_slice->nnrStandardAvailable()) {
-            m_slice->setNnrModelSlot(0);
+            && m_slice->activeNr() == NrSlot::NNR && (m_slice->nnrModelSlot() & 1)
+            && (m_slice->nnrModelSlot() == 3 ? m_slice->nnrCwStandardAvailable()
+                                             : m_slice->nnrStandardAvailable())) {
+            m_slice->setNnrModelSlot(m_slice->nnrModelSlot() - 1);
         }
         refresh();
     });
@@ -527,8 +528,11 @@ void NnrControls::refresh()
     m_loadWarningNotice->setAccessibleName(warning);
     m_loadWarningRow->setVisible(!warning.isEmpty());
     const bool canAct = !warning.isEmpty() && !m_slice->isReadOnlyListener();
-    m_useStandard->setVisible(m_slice->nnrModelSlot() == 1 && m_slice->nnrStandardAvailable());
-    m_useStandard->setEnabled(canAct && m_slice->nnrModelSlot() == 1 && m_slice->nnrStandardAvailable());
+    const int slot = m_slice->nnrModelSlot();
+    const bool canUseStandard = (slot == 1 && m_slice->nnrStandardAvailable())
+        || (slot == 3 && m_slice->nnrCwStandardAvailable());
+    m_useStandard->setVisible(canUseStandard);
+    m_useStandard->setEnabled(canAct && canUseStandard);
     m_turnOff->setEnabled(canAct);
     const QString actionReason = m_slice->readOnlyListenerReason();
     m_useStandard->setToolTip(actionReason.isEmpty() ? tr("Select Standard for this receiver.") : actionReason);
@@ -558,8 +562,9 @@ void NnrControls::refresh()
     setDouble(m_release, m_slice->nnrReleaseMs());
 
     const int selected = m_slice->nnrModelSlot();
-    const bool selectedAvailable = selected == 0 ? m_slice->nnrStandardAvailable()
-                                                  : m_slice->nnrPremiumAvailable();
+    const std::array modelAvailable{m_slice->nnrStandardAvailable(), m_slice->nnrPremiumAvailable(),
+                                    m_slice->nnrCwStandardAvailable(), m_slice->nnrCwPremiumAvailable()};
+    const bool selectedAvailable = modelAvailable.at(selected);
     m_model->setToolTip(!m_slice->nnrAvailable() || selectedAvailable
         ? tr("This preference remains editable while offline.")
         : tr("The selected model is not available in the live runtime; the runtime may reject it."));
@@ -567,9 +572,11 @@ void NnrControls::refresh()
     m_runtime->setText(tr("available %1 · ready %2 · running %3")
                            .arg(yesNo(m_slice->nnrAvailable()), yesNo(m_slice->nnrReady()),
                                 yesNo(m_slice->nnrRunning())));
-    m_models->setText(tr("standard %1 · premium %2 · actual %3")
+    m_models->setText(tr("standard %1 · premium %2 · CW standard %3 · CW premium %4 · actual %5")
                           .arg(yesNo(m_slice->nnrStandardAvailable()),
-                               yesNo(m_slice->nnrPremiumAvailable()))
+                               yesNo(m_slice->nnrPremiumAvailable()),
+                               yesNo(m_slice->nnrCwStandardAvailable()),
+                               yesNo(m_slice->nnrCwPremiumAvailable()))
                           .arg(m_slice->nnrActualModelSlot()));
     m_rateLatency->setText(tr("NNR processing %1 Hz / model %2 Hz (%3) · %4 samples · %5 ms")
                                .arg(m_slice->nnrDspRateHz())

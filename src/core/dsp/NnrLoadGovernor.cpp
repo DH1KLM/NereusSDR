@@ -20,7 +20,7 @@ std::optional<NnrLimit> NnrLoadGovernor::nextLimit(int savedModelSlot, NnrLimit 
 {
     switch (current) {
     case NnrLimit::None:
-        return savedModelSlot == 1 ? NnrLimit::StandardOnly : NnrLimit::Off;
+        return (savedModelSlot == 1 || savedModelSlot == 3) ? NnrLimit::StandardOnly : NnrLimit::Off;
     case NnrLimit::StandardOnly:
         return NnrLimit::Off;
     case NnrLimit::Off:

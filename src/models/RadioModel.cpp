@@ -17101,7 +17101,7 @@ void RadioModel::applyNnrLimit(SliceModel* slice, NnrLimit limit)
                                      channel->dspLoad(counters) ? counters.blocks : 0);
     slice->setNnrLimit(static_cast<int>(limit));
     qCInfo(lcDsp) << "Receiver" << slice->sliceIndex() << "could not keep up with"
-                  << (slice->nnrModelSlot() == 1 && limit == NnrLimit::StandardOnly
+                  << ((slice->nnrModelSlot() & 1) && limit == NnrLimit::StandardOnly
                           ? "Premium noise reduction; using Standard"
                           : "noise reduction; turned it off")
                   << "until the operator tries again";

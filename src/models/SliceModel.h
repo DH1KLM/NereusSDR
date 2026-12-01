@@ -824,6 +824,8 @@ private:
     // Append-only wire field: measured receive input pressure, never an
     // applied NNR limit and never persisted. Empty means no current warning.
     Q_PROPERTY(QString nnrLoadWarning READ nnrLoadWarning NOTIFY nnrLoadWarningChanged)
+    Q_PROPERTY(bool nnrCwStandardAvailable READ nnrCwStandardAvailable NOTIFY nnrDiagnosticsChanged)
+    Q_PROPERTY(bool nnrCwPremiumAvailable READ nnrCwPremiumAvailable NOTIFY nnrDiagnosticsChanged)
 
 public:
     // Receive-layout admission bounds: general receive defaults, not a
@@ -1334,6 +1336,8 @@ public:
     bool nnrRunning() const { return m_nnrDiagnostics.running; }
     bool nnrStandardAvailable() const { return m_nnrDiagnostics.modelAvailable[0]; }
     bool nnrPremiumAvailable() const { return m_nnrDiagnostics.modelAvailable[1]; }
+    bool nnrCwStandardAvailable() const { return m_nnrDiagnostics.modelAvailable[2]; }
+    bool nnrCwPremiumAvailable() const { return m_nnrDiagnostics.modelAvailable[3]; }
     bool nnrRateSupported() const { return m_nnrDiagnostics.rateSupported; }
     int nnrActualModelSlot() const { return m_nnrDiagnostics.actualModelSlot; }
     int nnrDspRateHz() const { return m_nnrDiagnostics.dspRateHz; }

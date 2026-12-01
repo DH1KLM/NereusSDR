@@ -400,6 +400,8 @@ const MirrorPolicy::Entry kEntries[] = {
     { "SliceModel", "nnrRunning", MirrorDirection::Outbound },
     { "SliceModel", "nnrStandardAvailable", MirrorDirection::Outbound },
     { "SliceModel", "nnrPremiumAvailable", MirrorDirection::Outbound },
+    { "SliceModel", "nnrCwStandardAvailable", MirrorDirection::Outbound },
+    { "SliceModel", "nnrCwPremiumAvailable", MirrorDirection::Outbound },
     { "SliceModel", "nnrRateSupported", MirrorDirection::Outbound },
     { "SliceModel", "nnrActualModelSlot", MirrorDirection::Outbound },
     { "SliceModel", "nnrDspRateHz", MirrorDirection::Outbound },

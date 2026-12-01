@@ -95,14 +95,12 @@ std::string readCache()
 
 std::string exportedWisdom()
 {
-    char* wisdom = fftw_export_wisdom_to_string();
-    if (wisdom == nullptr) {
-        return {};
-    }
-    std::string out(wisdom);
-    // FFTW 3 requires C free for fftw_export_wisdom_to_string().
-    // https://www.fftw.org/fftw3_doc/Wisdom-Export.html
-    std::free(wisdom);
+    std::string out;
+    // The Windows FFTW DLL can use a different C runtime. Collect the bytes
+    // without freeing memory that was allocated in the DLL.
+    fftw_export_wisdom([](char value, void* context) {
+        static_cast<std::string*>(context)->push_back(value);
+    }, &out);
     return out;
 }
 

@@ -4,7 +4,7 @@
 Compliance Plan Task 11. ``verify-thetis-headers.py --kind=wdsp`` (Task 7)
 enforces the GPLv2-or-later markers with an explicit exemption set;
 this script is the independent census that re-verifies the
-WDSP-PROVENANCE.md claim (164 full-header files + 5 exempt utilities).
+WDSP-PROVENANCE.md claim (169 full-header files + 5 exempt utilities).
 
 Use this whenever the WDSP vendored tree is re-synced from upstream to
 catch drift before the verifier's exemption set goes stale.
@@ -12,8 +12,8 @@ catch drift before the verifier's exemption set goes stale.
 It also checks the warning lists in third_party/wdsp/CMakeLists.txt
 (fix wave, 2026-09-30): every source in WDSP_SOURCES that is not in
 WDSP_EDITED_SOURCES builds with warnings off, so each of those must be
-byte-identical to its pinned_sha256 in
-docs/architecture/wdsp210-verification/source-manifest.csv, and each
+identical after LF normalization to its pinned_sha256 in
+third_party/wdsp/upstream-sha256.csv, and each
 edited source must differ from it. A silenced file that differs from the
 pin fails the run, as does an edited file that matches it (the list is
 stale either way).
@@ -36,15 +36,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 WDSP_SRC = REPO / "third_party" / "wdsp" / "src"
 WDSP_CMAKE = REPO / "third_party" / "wdsp" / "CMakeLists.txt"
-WDSP_MANIFEST = (REPO / "docs" / "architecture" / "wdsp210-verification"
-                 / "source-manifest.csv")
+WDSP_MANIFEST = WDSP_CMAKE.parent / "upstream-sha256.csv"
 
-# Pinned TAPR WDSP 2.10 plus retained Nereus extensions, audited 2026-09-22.
-# The two Nereus ABI headers have full grants; obsolete FDnoiseIQ/fastmath
-# are removed, while pinned calculus.c/.h now have upstream grants.
-# 2026-09-23: Nereus dsplock.c/.h (R-R3-39) add two full-grant files.
 EXPECTED = {
-    "gpl2-or-later": 164,
+    "gpl2-or-later": 169,
     "copyright-no-permission-block": 0,
     "no-header": 5,
 }
@@ -76,7 +71,7 @@ def scan():
     for p in sorted(WDSP_SRC.glob("*")):
         if p.suffix not in (".c", ".h"):
             continue
-        text = p.read_text(errors="replace")
+        text = p.read_text(encoding="utf-8", errors="replace")
         rows.append({
             "path": str(p.relative_to(REPO)),
             "classification": classify(text),
@@ -96,7 +91,7 @@ def check_warning_lists() -> list[str]:
     if not WDSP_CMAKE.is_file() or not WDSP_MANIFEST.is_file():
         return [f"missing {WDSP_CMAKE.relative_to(REPO)} or "
                 f"{WDSP_MANIFEST.relative_to(REPO)}"]
-    text = WDSP_CMAKE.read_text()
+    text = WDSP_CMAKE.read_text(encoding="utf-8")
     sources = cmake_list(text, "WDSP_SOURCES")
     edited = cmake_list(text, "WDSP_EDITED_SOURCES")
     if not sources or not edited:
@@ -110,7 +105,7 @@ def check_warning_lists() -> list[str]:
             problems.append(f"{entry}: in WDSP_EDITED_SOURCES but not WDSP_SOURCES")
     for entry in sources:
         path = WDSP_CMAKE.parent / entry
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        digest = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
         matches_pin = digest == pinned.get(Path(entry).name, "")
         if entry in edited and matches_pin:
             problems.append(f"{entry}: matches the pin but is listed as edited")

@@ -3,7 +3,20 @@
 WDSP (Warren Pratt NR0V's DSP library) is vendored in
 `third_party/wdsp/`.
 
-## Upstream baseline
+## Current upstream baseline
+
+- **Author:** Warren Pratt (NR0V, W5WJ)
+- **Imported tree:** [TAPR WDSP 2.11](https://github.com/TAPR/OpenHPSDR-wdsp/tree/e69de50d1d702216098019013899ad87534c64e0/wdsp%202.11/Source)
+- **Pinned commit:** `e69de50d1d702216098019013899ad87534c64e0`
+- **Upstream checksums:** [LF-normalized SHA-256 manifest](../../third_party/wdsp/upstream-sha256.csv)
+
+The 2.11 update adds the bundled CW Standard and CW Premium models,
+training-band bypass, and upstream DSP corrections. It retains Nereus's
+NNR configuration and runtime limit, NR3/NR4 stages, and PureSignal ABI.
+The current vendor tree contains 169 source files with GPLv2-or-later headers
+and five exempt utility files.
+
+## Historical WDSP 2.10 baseline
 
 - **Author:** Warren Pratt (NR0V, W5WJ)
 - **Canonical repository:** <https://github.com/TAPR/OpenHPSDR-wdsp>

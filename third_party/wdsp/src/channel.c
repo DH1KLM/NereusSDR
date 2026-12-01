@@ -2,7 +2,7 @@
 
 This file is part of a program that implements a Software-Defined Radio.
 
-Copyright (C) 2013 Warren Pratt, NR0V
+Copyright (C) 2013, 2026 Warren Pratt, NR0V
 
 This program is free software; you can redistribute it and/or
 modify it under the terms of the GNU General Public License
@@ -20,7 +20,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 The author can be reached by email at  
 
-warren@wpratt.com
+warren@pratt.one
 
 */
 
@@ -302,6 +302,34 @@ void SetAllRates (int channel, int in_rate, int dsp_rate, int out_rate)
 	}
 }
 
+/* A second stop or a restart can follow a nonblocking stop. If
+ * fexchange already handed the flush to the worker, let that flush
+ * finish before restarting or closing the channel. */
+static void wait_for_pending_stop (int channel, IOB a, int timeout)
+{
+	int count = 0;
+	int flush_pending = 0;
+	while (_InterlockedAnd (&ch[channel].flushflag, 1) && count < timeout)
+	{
+		Sleep (1);
+		++count;
+	}
+	if (count < timeout) return;
+
+	EnterCriticalSection (&ch[channel].csEXCH);
+	if (_InterlockedAnd (&ch[channel].flushflag, 1))
+	{
+		flush_pending = !_InterlockedAnd (&ch[channel].exchange, 1);
+		InterlockedBitTestAndReset (&ch[channel].exchange, 0);
+		if (!flush_pending)
+			InterlockedBitTestAndReset (&ch[channel].flushflag, 0);
+		InterlockedBitTestAndReset (&a->slew.downflag, 0);
+	}
+	LeaveCriticalSection (&ch[channel].csEXCH);
+	if (flush_pending)
+		WdspWaitDrainFlush (channel);
+}
+
 PORT
 int SetChannelState (int channel, int state, int dmode)
 {
@@ -367,6 +395,7 @@ int SetChannelState (int channel, int state, int dmode)
 			}
 			break;
 		case 1:
+			wait_for_pending_stop (channel, a, timeout);
 			InterlockedBitTestAndSet (&a->slew.upflag, 0);
 			InterlockedBitTestAndSet (&ch[channel].iob.ch_upslew, 0);
 			InterlockedBitTestAndReset (&ch[channel].iob.pc->exec_bypass, 0);
@@ -374,6 +403,8 @@ int SetChannelState (int channel, int state, int dmode)
 			break;
 		}
 	}
+	else if (state == 0 && dmode)
+		wait_for_pending_stop (channel, a, timeout);
 	return prior_state;
 }
 

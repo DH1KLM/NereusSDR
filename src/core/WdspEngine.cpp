@@ -453,7 +453,9 @@ bool WdspEngine::initialize(const QString& configDir)
         // FFTW times its plans on the core it runs on; with placement on
         // (nereusd), plan on the core signal processing will use.
         ThreadPlacement::instance().placeCurrentThreadOnFastCore();
-        WDSPwisdom(const_cast<char*>(configPath.constData()));
+        if (WDSPwisdom(const_cast<char*>(configPath.constData())) < 0) {
+            qCWarning(lcDsp) << "WDSP could not use the FFTW wisdom path" << configPath;
+        }
     });
     wisdomThread->setObjectName(QStringLiteral("WisdomThread"));
 
@@ -849,7 +851,7 @@ void WdspEngine::destroyRxChannel(int channelId)
             //   From Thetis ChannelMaster/cmaster.c:102-103 [v2.10.3.15]
             //     for (j = 0; j < pcm->cmSubRCVR; j++)
             //         CloseChannel (chid (inid (0, i), j));
-            SetChannelState(channelId, 0, 0);
+            SetChannelState(channelId, 0, 1);
             // Close the WDSP channel
             CloseChannel(channelId);
             // Its worker and flush threads are gone; their IDs may be reused.
@@ -1184,7 +1186,7 @@ qint64 WdspEngine::rebuildRxChannel(int channelId, const ChannelConfig& cfg)
             // Deactivate without a drain before closing, as the lane's
             // destroyRxChannel does (RD-I9): the worker is quiesced, so a
             // draining stop could only time out.
-            SetChannelState(channelId, 0, 0);
+            SetChannelState(channelId, 0, 1);
             // Close the old WDSP channel.
             CloseChannel(channelId);
             ThreadPlacement::instance().forgetChannel(channelId);

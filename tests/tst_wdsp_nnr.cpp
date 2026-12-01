@@ -45,15 +45,15 @@ private slots:
         QVERIFY(m_b);
     }
 
-    void completeTuningReachesBothRealModelsWhileDisabled()
+    void completeTuningReachesAllRealModelsWhileDisabled()
     {
         const auto state = m_a->nnrDiagnostics();
         QVERIFY(state.available);
         QVERIFY(state.ready);
-        QVERIFY(state.modelAvailable[0]);
-        QVERIFY(state.modelAvailable[1]);
-        QCOMPARE(state.modelSources[0], NnrModelSource::Bundled);
-        QCOMPARE(state.modelSources[1], NnrModelSource::Bundled);
+        for (size_t slot = 0; slot < state.modelAvailable.size(); ++slot) {
+            QVERIFY(state.modelAvailable[slot]);
+            QCOMPARE(state.modelSources[slot], NnrModelSource::Bundled);
+        }
         QVERIFY(!state.running);
         QVERIFY(state.delaySamples > 0);
 
@@ -111,10 +111,12 @@ private slots:
         QVERIFY(m_a->setNnrDiagnostics(0, 1));
     }
 
-    void realNetworkProducesFiniteAudioForBothModels()
+    void realNetworkProducesFiniteAudioForAllModels()
     {
         std::array<float, 256> inI{}, inQ{}, outI{}, outQ{};
-        for (int model = 0; model < 2; ++model) {
+        for (int model = 0; model < static_cast<int>(ControlRanges::kNnrModels.size()); ++model) {
+            m_b->setMode(model < 2 ? DSPMode::LSB : DSPMode::CWU);
+            m_b->setFilterFreqs(model < 2 ? -2850 : 300, model < 2 ? -150 : 1200);
             auto settings = m_b->nnrTuning();
             settings.modelSlot = model;
             QVERIFY(m_b->setNnrTuning(settings));
@@ -125,7 +127,7 @@ private slots:
                 for (int i = 0; i < 256; ++i) {
                     const double phase = 2.0 * std::numbers::pi * 1000.0 * (block * 256 + i) / 48000.0;
                     inI[i] = static_cast<float>(0.01 * std::cos(phase));
-                    inQ[i] = static_cast<float>(-0.01 * std::sin(phase));
+                    inQ[i] = static_cast<float>((model < 2 ? -0.01 : 0.01) * std::sin(phase));
                 }
                 m_b->processIq(inI.data(), inQ.data(), outI.data(), outQ.data(), 256, 256);
                 for (int i = 0; i < 256; ++i) {

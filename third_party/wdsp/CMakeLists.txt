@@ -1,6 +1,6 @@
 # WDSP DSP Library — static build for NereusSDR
 #
-# Based on TAPR/OpenHPSDR-wdsp 2.10 by Warren Pratt, NR0V
+# Based on TAPR/OpenHPSDR-wdsp 2.11 by Warren Pratt, NR0V
 # Pinned source and retained extensions: docs/attribution/WDSP-PROVENANCE.md
 # Cross-platform support via linux_port.h/c from g0orx/wdsp (John Melton, G0ORX)
 #
@@ -11,7 +11,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(wdsp C)
 
-# Reviewed WDSP 2.10 source inventory. Keep this explicit so dormant debug
+# Reviewed WDSP 2.11 source inventory. Keep this explicit so dormant debug
 # sources (notably upstream snoop.c) and future vendor additions do not enter
 # the library without review.
 set(WDSP_SOURCES
@@ -70,6 +70,9 @@ set(WDSP_SOURCES
     src/nnr.c
     src/nnr_model_0.c
     src/nnr_model_1.c
+    src/nnr_model_2.c
+    src/nnr_model_3.c
+    src/nnrbypass.c
     src/nob.c
     src/nobII.c
     src/nurbs.c
@@ -194,7 +197,7 @@ else()
 endif()
 
 # Warnings are suppressed only in sources that are byte-identical to the
-# pinned WDSP 2.10 tree. Sources NereusSDR edits or adds (the "Modified" and
+# pinned WDSP 2.11 tree. Sources NereusSDR edits or adds (the "Modified" and
 # "NereusSDR-original" rows of docs/attribution/WDSP-PROVENANCE.md) build with
 # the compiler's default warnings, so a problem in our own changes shows up.
 # On Clang the edited upstream files still use WDSP's `if (x = f())` idiom,
@@ -228,6 +231,7 @@ set(WDSP_EDITED_SOURCES
     src/nnet.c
     src/nnio.c
     src/nnr.c
+    src/nnrbypass.c
     src/nurbs_fit.c
     src/nurbs_spline.c
     src/ps_sync_stub.c

@@ -134,7 +134,7 @@ private slots:
         slice.setNnrAlpha(std::numeric_limits<double>::quiet_NaN());
         slice.setNnrMaskFloorDb(-51.0);
         slice.setNnrTauSeconds(std::numeric_limits<double>::infinity());
-        slice.setNnrModelSlot(2);
+        slice.setNnrModelSlot(4);
         slice.setNnrPosition(static_cast<NrPosition>(8));
         slice.setNnrAttackMs(-1.0);
         slice.setNnrReleaseMs(501.0);
