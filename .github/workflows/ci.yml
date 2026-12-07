@@ -1,4 +1,5 @@
 name: CI
+run-name: ${{ inputs.preflight_sha && format('Preflight {0}', inputs.preflight_sha) || format('CI {0}', github.ref_name) }}
 
 # The full battery runs once, right before a pull request goes to main:
 #
@@ -21,15 +22,22 @@ on:
     # ready. Naming any types replaces the default three, so they are listed.
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main]
+    branches: [main, codex/fork-preflight]
   # Run by hand from the Actions tab; the traversal harness runs only then.
   workflow_dispatch:
     inputs:
+      preflight_sha:
+        description: Full 40-character commit SHA pushed to this fork
+        type: string
+      traversal:
+        description: Also run the NAT traversal harness
+        type: boolean
+        default: false
       linux_runners:
         description: Where the Linux build and tests run (see the changes job)
         type: choice
         options: [self-hosted, github-hosted]
-        default: self-hosted
+        default: github-hosted
 
 # A newer push to a pull request cancels the run before it. On main a run
 # that has started always finishes, so back-to-back merges do not cancel a
@@ -37,8 +45,11 @@ on:
 # newer one (GitHub keeps one pending run per group), which builds the
 # later commit and saves its cache.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ inputs.preflight_sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   # --------------------------------------------------------------------
@@ -57,6 +68,26 @@ jobs:
     name: Compliance & Provenance
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.preflight_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Validate revision and check provenance against upstream
+        if: github.ref == 'refs/heads/codex/fork-preflight'
+        shell: bash
+        env:
+          REQUESTED_SHA: ${{ inputs.preflight_sha }}
+          CHECK_NEW_PORTS_BASE_REF: refs/remotes/nereus-upstream/main
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          echo "Testing commit $actual"
+          if [[ -n "$REQUESTED_SHA" && "$actual" != "$REQUESTED_SHA" ]]; then
+            echo "::error::Use the full 40-character SHA of the commit to test."
+            exit 1
+          fi
+          git fetch --no-tags https://github.com/boydsoftprez/NereusSDR.git main:"$CHECK_NEW_PORTS_BASE_REF"
+          python3 scripts/check-new-ports.py
 
       # 2026-10-12: J.J. Boyd / OpenAI Codex; no audio APIs or installer scripts.
       - name: Verify VAX factory registration and offline package gates
@@ -400,6 +431,8 @@ jobs:
     name: Roundtable server
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.preflight_sha || github.sha }}
 
       - name: Install the server's packages from apt
         run: |
@@ -428,13 +461,15 @@ jobs:
   # pull request.
   # --------------------------------------------------------------------
   traversal:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.traversal
     runs-on: ubuntu-24.04
     name: Traversal harness
     env:
       NEREUS_DEPENDENCY_ARCHIVE_DIR: ${{ github.workspace }}/.nereus-deps
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.preflight_sha || github.sha }}
 
       # ------------------------------------------------------------------
       # Dependency downloads (cmake/NereusDependencyArchives.cmake)
@@ -560,6 +595,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.preflight_sha || github.sha }}
           # The pull request's merge commit and its first parent, the base.
           fetch-depth: 2
 
@@ -591,7 +627,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           LINUX_RUNNERS: ${{ inputs.linux_runners }}
-          RUNNER_STATUS_TOKEN: ${{ secrets.NEREUS_RUNNER_STATUS_TOKEN }}
+          RUNNER_STATUS_TOKEN: ${{ github.ref != 'refs/heads/codex/fork-preflight' && secrets.NEREUS_RUNNER_STATUS_TOKEN || '' }}
           LEGS: |
             [
               {"os": "ubuntu-24.04", "name": "Linux x64 (1/4)", "shard": 0, "shards": 4, "cache": "Linux-s0", "linux": true},
@@ -703,6 +739,8 @@ jobs:
 
       - uses: actions/checkout@v4
         if: env.HEAVY == 'true'
+        with:
+          ref: ${{ inputs.preflight_sha || github.sha }}
 
       # ------------------------------------------------------------------
       # Dependency downloads (cmake/NereusDependencyArchives.cmake)
@@ -1064,7 +1102,7 @@ jobs:
           path: |
             ${{ github.workspace }}/.ccache
             ${{ github.workspace }}/build/Testing/Temporary/CTestCostData.txt
-          key: ccache-v2-${{ matrix.cache }}-${{ github.sha }}
+          key: ccache-v2-${{ matrix.cache }}-${{ inputs.preflight_sha || github.sha }}
           restore-keys: |
             ccache-v2-${{ matrix.cache }}-
 
@@ -1273,7 +1311,7 @@ jobs:
       # ------------------------------------------------------------------
       - name: Test
         # Not on a push to main: the pull request ran these before it merged.
-        if: env.HEAVY == 'true' && github.event_name != 'push'
+        if: env.HEAVY == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/codex/fork-preflight')
         working-directory: build
         shell: bash
         # 2026-05-12 (PR #238 review P1 #4): drop --no-tests=ignore so
@@ -1328,10 +1366,10 @@ jobs:
             export QTEST_FUNCTION_TIMEOUT=240000
             export NEREUS_HAMLIB_RIGCTL=/usr/bin/rigctl
             status=0
-            xvfb-run -a ctest -LE realtime -j"$(nproc)" --output-on-failure --no-tests=error || status=1
+            xvfb-run -a ctest -LE realtime -j"$(nproc)" --output-junit linux-tests.xml --output-on-failure --no-tests=error || status=1
             # Before the next pass, which writes its own LastTest.log.
             "$GITHUB_WORKSPACE/scripts/ci/warn-handover-over-limit.sh" || true
-            xvfb-run -a ctest -L realtime --output-on-failure --no-tests=ignore || status=1
+            xvfb-run -a ctest -L realtime --output-junit linux-realtime-tests.xml --output-on-failure --no-tests=ignore || status=1
             exit "$status"
           elif [ "${{ runner.os }}" = "Windows" ]; then
             # Git Bash's startup PATH can select its incompatible UCRT
@@ -1342,8 +1380,19 @@ jobs:
             ctest --output-on-failure --no-tests=ignore
           fi
 
+      - name: Preserve Linux test diagnostics
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-test-reports-${{ matrix.cache }}
+          path: |
+            build/linux-tests.xml
+            build/linux-realtime-tests.xml
+            build/Testing/Temporary/
+          retention-days: 7
+
       - name: Preserve Windows audio test diagnostics
-        if: ${{ !cancelled() && env.HEAVY == 'true' && github.event_name != 'push' && runner.os == 'Windows' && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && env.HEAVY == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/codex/fork-preflight') && runner.os == 'Windows' && steps.build.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: windows-audio-tests-pr${{ github.event.number || github.run_id }}
@@ -1994,7 +2043,7 @@ jobs:
   # --------------------------------------------------------------------
   prune-caches:
     needs: [build, build-notests, linux-realtime, box-test-times]
-    if: ${{ !cancelled() && github.event_name == 'push' }}
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     name: Prune old compiler caches
     permissions:
