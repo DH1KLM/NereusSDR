@@ -22,7 +22,10 @@ on:
     # ready. Naming any types replaces the default three, so they are listed.
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main, codex/fork-preflight]
+    branches:
+      - main
+      - 'codex/**'
+      - '!codex/preflight/**'
   # Run by hand from the Actions tab; the traversal harness runs only then.
   workflow_dispatch:
     inputs:
@@ -64,6 +67,7 @@ jobs:
   # checks, so a compliance failure still blocks the PR.
   # --------------------------------------------------------------------
   compliance:
+    if: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main' || github.repository == 'DH1KLM/NereusSDR') }}
     runs-on: ubuntu-24.04
     name: Compliance & Provenance
     steps:
@@ -401,6 +405,7 @@ jobs:
   # the apt packages).
   # --------------------------------------------------------------------
   rendezvous:
+    if: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main' || github.repository == 'DH1KLM/NereusSDR') }}
     runs-on: ubuntu-24.04
     name: Rendezvous service
     steps:
@@ -427,6 +432,7 @@ jobs:
   # the apt packages).
   # --------------------------------------------------------------------
   roundtable:
+    if: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main' || github.repository == 'DH1KLM/NereusSDR') }}
     runs-on: ubuntu-24.04
     name: Roundtable server
     steps:
@@ -584,7 +590,7 @@ jobs:
   # A draft cannot merge, so the missing checks block nothing.
   # --------------------------------------------------------------------
   changes:
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ !github.event.pull_request.draft && (github.event_name != 'push' || github.ref == 'refs/heads/main' || github.repository == 'DH1KLM/NereusSDR') }}
     runs-on: ubuntu-24.04
     name: Change scope
     outputs:
@@ -627,7 +633,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           LINUX_RUNNERS: ${{ inputs.linux_runners }}
-          RUNNER_STATUS_TOKEN: ${{ github.ref != 'refs/heads/codex/fork-preflight' && secrets.NEREUS_RUNNER_STATUS_TOKEN || '' }}
+          RUNNER_STATUS_TOKEN: ${{ github.repository != 'DH1KLM/NereusSDR' && secrets.NEREUS_RUNNER_STATUS_TOKEN || '' }}
           LEGS: |
             [
               {"os": "ubuntu-24.04", "name": "Linux x64 (1/4)", "shard": 0, "shards": 4, "cache": "Linux-s0", "linux": true},
@@ -689,7 +695,7 @@ jobs:
     # (When the job failed before it chose the legs, the matrix cannot
     # expand and the required checks stay pending, which blocks a merge
     # just the same.) Not on a draft: see the changes job.
-    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && (github.event_name != 'push' || github.ref == 'refs/heads/main' || github.repository == 'DH1KLM/NereusSDR') }}
     strategy:
       fail-fast: false
       matrix:
@@ -1311,7 +1317,7 @@ jobs:
       # ------------------------------------------------------------------
       - name: Test
         # Not on a push to main: the pull request ran these before it merged.
-        if: env.HEAVY == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/codex/fork-preflight')
+        if: env.HEAVY == 'true' && (github.event_name != 'push' || (github.repository == 'DH1KLM/NereusSDR' && github.ref != 'refs/heads/main'))
         working-directory: build
         shell: bash
         # 2026-05-12 (PR #238 review P1 #4): drop --no-tests=ignore so
@@ -1392,7 +1398,7 @@ jobs:
           retention-days: 7
 
       - name: Preserve Windows audio test diagnostics
-        if: ${{ !cancelled() && env.HEAVY == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/codex/fork-preflight') && runner.os == 'Windows' && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && env.HEAVY == 'true' && (github.event_name != 'push' || (github.repository == 'DH1KLM/NereusSDR' && github.ref != 'refs/heads/main')) && runner.os == 'Windows' && steps.build.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: windows-audio-tests-pr${{ github.event.number || github.run_id }}
